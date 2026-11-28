@@ -184,6 +184,11 @@ export default function App() {
   // Notifications familiales
   const [notifications, setNotifications] = useState<FamilyNotification[]>([])
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [pseudoToConvert, setPseudoToConvert] = useState<Profile | null>(null)
+  const [conversionEmail, setConversionEmail] = useState('')
+  const [conversionUsername, setConversionUsername] = useState('')
+  const [conversionBusy, setConversionBusy] = useState(false)
+  const [conversionError, setConversionError] = useState('')
   const unreadNotifications = notifications.filter(item => !item.read_at).length
 
   const isAdmin = profile?.role === 'admin'
@@ -1024,6 +1029,49 @@ export default function App() {
     }
   }
 
+  async function convertPseudoMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !session?.user.id || !pseudoToConvert || !isAdmin) return
+
+    const emailAddress = conversionEmail.trim().toLowerCase()
+    const username = conversionUsername.trim()
+
+    if (!emailAddress || !username) {
+      setConversionError('Entre une adresse e-mail et un identifiant.')
+      return
+    }
+
+    setConversionBusy(true)
+    setConversionError('')
+
+    try {
+      const { error } = await supabase.functions.invoke('convert-pseudo-member', {
+        body: {
+          pseudo_member_id: pseudoToConvert.id,
+          email: emailAddress,
+          username,
+        },
+      })
+
+      if (error) throw error
+
+      setPseudoToConvert(null)
+      setConversionEmail('')
+      setConversionUsername('')
+      setMessage(`Invitation envoyée à ${emailAddress}. Le profil de ${pseudoToConvert.display_name} a été converti.`)
+      await loadFamily(session.user.id)
+    } catch (error) {
+      console.error('Erreur conversion du membre :', error)
+      setConversionError(
+        error instanceof Error
+          ? error.message
+          : "Impossible de convertir ce membre. Vérifie la fonction Supabase Edge."
+      )
+    } finally {
+      setConversionBusy(false)
+    }
+  }
+
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -1529,24 +1577,50 @@ export default function App() {
 
             <div className="member-list">
               {familyProfiles.map(member => (
-                <button
-                  type="button"
+                <div
                   key={member.id}
-                  className={`member-button ${
-                    selectedMemberId === member.id ? 'selected' : ''
-                  }`}
-                  onClick={() => selectMember(member)}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5 }}
                 >
-                  <span className="member-avatar">
-                    {avatarEmoji[member.avatar_key] || '🎄'}
-                  </span>
-                  <span>
-                    {member.display_name || member.username}
-                    {member.is_pseudo && (
-                      <small className="pseudo-member-label">Sans compte</small>
-                    )}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    className={`member-button ${
+                      selectedMemberId === member.id ? 'selected' : ''
+                    }`}
+                    onClick={() => selectMember(member)}
+                  >
+                    <span className="member-avatar">
+                      {avatarEmoji[member.avatar_key] || '🎄'}
+                    </span>
+                    <span>
+                      {member.display_name || member.username}
+                      {member.is_pseudo && (
+                        <small className="pseudo-member-label">Sans compte</small>
+                      )}
+                    </span>
+                  </button>
+                  {isAdmin && member.is_pseudo && (
+                    <button
+                      type="button"
+                      className="text-button"
+                      style={{ alignSelf: 'flex-start', fontSize: 12, padding: '4px 8px' }}
+                      onClick={() => {
+                        setPseudoToConvert(member)
+                        setConversionEmail('')
+                        setConversionUsername(
+                          member.display_name
+                            .normalize('NFD')
+                            .replace(/[\u0300-\u036f]/g, '')
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '_')
+                            .replace(/^_+|_+$/g, '')
+                        )
+                        setConversionError('')
+                      }}
+                    >
+                      Convertir en vrai compte
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           </section>
@@ -1889,6 +1963,76 @@ export default function App() {
             )}
           </section>
         </section>
+      )}
+
+      {pseudoToConvert && (
+        <div className="modal-backdrop">
+          <section className="modal">
+            <div className="modal-heading">
+              <div>
+                <p className="eyebrow">Membre sans compte</p>
+                <h2>Convertir {pseudoToConvert.display_name}</h2>
+              </div>
+              <button
+                type="button"
+                className="close-button"
+                onClick={() => setPseudoToConvert(null)}
+                aria-label="Fermer"
+              >
+                <X size={21} />
+              </button>
+            </div>
+
+            <p>
+              Une invitation sera envoyée par e-mail. Sa liste et ses cadeaux
+              resteront associés à ce profil.
+            </p>
+
+            <form onSubmit={convertPseudoMember}>
+              <label htmlFor="convert-member-email">Adresse e-mail</label>
+              <input
+                id="convert-member-email"
+                type="email"
+                value={conversionEmail}
+                onChange={event => setConversionEmail(event.target.value)}
+                placeholder="personne@exemple.fr"
+                required
+              />
+
+              <label htmlFor="convert-member-username">Identifiant de connexion</label>
+              <input
+                id="convert-member-username"
+                value={conversionUsername}
+                onChange={event => setConversionUsername(event.target.value)}
+                minLength={3}
+                maxLength={30}
+                pattern="[a-zA-Z0-9_]+"
+                placeholder="prenom_nom"
+                required
+              />
+
+              {conversionError && <p className="error-message">{conversionError}</p>}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setPseudoToConvert(null)}
+                  disabled={conversionBusy}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={conversionBusy}
+                >
+                  {conversionBusy ? 'Envoi...' : 'Envoyer l’invitation'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
 
       {formOpen && (
