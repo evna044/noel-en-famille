@@ -120,6 +120,7 @@ const avatarEmoji: Record<string, string> = {
   penguin: '🐧',
   tree: '🎄',
   gingerbread: '🍪',
+  dog:'🐶',
 }
 
 function getCountdown() {
