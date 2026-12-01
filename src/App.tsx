@@ -379,7 +379,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('notifications')
-      .select('id, type, title, body, created_at, read_at')
+      .select('id, notification_type, title, message, created_at, read_at')
       .order('created_at', { ascending: false })
       .limit(30)
 
