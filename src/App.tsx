@@ -967,13 +967,21 @@ export default function App() {
       await loadMemberList(selectedProfile || profile!)
       setMessage('Tu participes maintenant à ce cadeau !')
     } catch (error) {
-      console.error('Erreur participation :', error)
-      setMessage(
-        'Impossible de rejoindre cette réservation.'
-      )
-    } finally {
-      setReservationBusy(false)
-    }
+  console.error('Erreur participation détaillée :', error)
+
+  const details = error as {
+    message?: string
+    code?: string
+    details?: string
+    hint?: string
+  }
+
+  setMessage(
+    `Erreur : ${details.message || 'Impossible de rejoindre cette réservation.'}`
+  )
+} finally {
+  setReservationBusy(false)
+}
   }
 
   async function leaveOrCancelReservation(item: GiftItem) {
