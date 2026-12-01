@@ -1453,7 +1453,7 @@ export default function App() {
                           className={`notification-item${notification.read_at ? '' : ' unread'}`}
                           onClick={() => void markNotificationRead(notification)}
                         >
-                          <span className="notification-item-icon">{notification.type === 'weekly_reminder' ? '🎄' : notification.type === 'reservation_participation' ? '🤝' : '🎁'}</span>
+                          <span className="notification-item-icon">{notification.notification_type === 'weekly_reminder' ? '🎄' : notification.notification_type === 'reservation_participation' ? '🤝' : '🎁'}</span>
                           <span className="notification-item-content">
                             <strong>{notification.title}</strong>
                             <span>{notification.body}</span>
