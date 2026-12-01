@@ -302,7 +302,14 @@ export default function App() {
         },
         payload => {
           setNotifications(current => [
-            payload.new as FamilyNotification,
+            ({
+              id: payload.new.id,
+              type: payload.new.notification_type,
+              title: payload.new.title,
+              body: payload.new.message,
+              created_at: payload.new.created_at,
+              read_at: payload.new.read_at,
+            } as FamilyNotification),
             ...current,
           ])
         }
@@ -379,7 +386,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('notifications')
-      .select('id, notification_type, title, message, created_at, read_at')
+      .select('id, type:notification_type, title, body:message, created_at, read_at')
       .order('created_at', { ascending: false })
       .limit(30)
 
@@ -388,7 +395,7 @@ export default function App() {
       return
     }
 
-    setNotifications((data || []) as FamilyNotification[])
+        setNotifications((data || []) as FamilyNotification[])
   }
 
   async function markNotificationRead(notification: FamilyNotification) {
@@ -1453,10 +1460,10 @@ export default function App() {
                           className={`notification-item${notification.read_at ? '' : ' unread'}`}
                           onClick={() => void markNotificationRead(notification)}
                         >
-                          <span className="notification-item-icon">{notification.notification_type === 'weekly_reminder' ? '🎄' : notification.notification_type === 'reservation_participation' ? '🤝' : '🎁'}</span>
+                          <span className="notification-item-icon">{notification.type === 'weekly_reminder' ? '🎄' : notification.type === 'reservation_participation' ? '🤝' : '🎁'}</span>
                           <span className="notification-item-content">
                             <strong>{notification.title}</strong>
-                            <span>{notification.message}</span>
+                            <span>{notification.body}</span>
                             <small>{new Date(notification.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</small>
                           </span>
                           {!notification.read_at && <span className="notification-unread-dot" />}
