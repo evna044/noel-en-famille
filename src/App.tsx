@@ -1456,7 +1456,7 @@ export default function App() {
                           <span className="notification-item-icon">{notification.notification_type === 'weekly_reminder' ? '🎄' : notification.notification_type === 'reservation_participation' ? '🤝' : '🎁'}</span>
                           <span className="notification-item-content">
                             <strong>{notification.title}</strong>
-                            <span>{notification.body}</span>
+                            <span>{notification.message}</span>
                             <small>{new Date(notification.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</small>
                           </span>
                           {!notification.read_at && <span className="notification-unread-dot" />}
